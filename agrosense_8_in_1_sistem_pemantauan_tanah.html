@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgroSense 8-in-1 | Sistem Pemantauan & Analisis Tanah</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js untuk Grafik Visualisasi -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Font Awesome untuk Ikon Pertanian & Sensor -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            agro: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar & Smooth Transitions */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.25s ease-in-out;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Styling Khusus Mode Cetak / Simpan PDF */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print, nav, header, #bottom-nav, #sidebar-nav, .btn-action {
+        display: none !important;
+      }
+      #main-container {
+        margin-left: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      #tab-analisis {
+        display: block !important;
+      }
+      .print-header {
+        display: block !important;
+        border-bottom: 2px solid #059669;
+        padding-bottom: 12px;
+        margin-bottom: 20px;
+      }
+      .card-shadow {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 pb-24 md:pb-8">
+
+  <!-- Toast Notification Container (Pengganti alert()) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal Detail Riwayat -->
+  <div id="history-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-800" id="modal-title">Detail Pengukuran</h3>
+          <p class="text-xs text-slate-500" id="modal-date">-</p>
+        </div>
+        <button onclick="closeHistoryModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="space-y-4 text-sm"></div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button onclick="loadHistoryToAnalysis()" class="px-4 py-2.5 bg-agro-600 hover:bg-agro-700 text-white font-medium rounded-xl text-sm transition flex items-center gap-2">
+          <i class="fas fa-chart-pie"></i> Buka di Analisis & Cetak
+        </button>
+        <button onclick="closeHistoryModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar Navigasi Desktop -->
+  <aside id="sidebar-nav" class="hidden md:flex flex-col w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-30 no-print">
+    <div class="p-6 border-b border-slate-100 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-agro-500 to-agro-700 text-white flex items-center justify-center shadow-md shadow-agro-500/20">
+        <i class="fas fa-seedling text-lg"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-slate-800 text-lg leading-tight">AgroSense</h1>
+        <span class="text-xs font-semibold text-agro-600 bg-agro-50 px-2 py-0.5 rounded-full">8-in-1 Soil Analyzer</span>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-4 space-y-1.5">
+      <button onclick="switchTab('sensor')" data-tab="sensor" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition bg-agro-50 text-agro-700">
+        <i class="fas fa-microchip w-5 text-center"></i>
+        <span>Dashboard & Sensor</span>
+      </button>
+      <button onclick="switchTab('analisis')" data-tab="analisis" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+        <i class="fas fa-flask w-5 text-center"></i>
+        <span>Ukur & Analisis</span>
+      </button>
+      <button onclick="switchTab('riwayat')" data-tab="riwayat" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+        <i class="fas fa-chart-line w-5 text-center"></i>
+        <span>Riwayat & Tren</span>
+      </button>
+      <button onclick="switchTab('profil')" data-tab="profil" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+        <i class="fas fa-tractor w-5 text-center"></i>
+        <span>Profil Lahan & Cuaca</span>
+      </button>
+    </nav>
+
+    <div class="p-4 m-4 bg-slate-50 rounded-xl border border-slate-200/70">
+      <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-1">
+        <span id="sidebar-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+        <span id="sidebar-status-text">Mode Simulasi Aktif</span>
+      </div>
+      <p class="text-[11px] text-slate-500 leading-relaxed">Siap menerima data CH340 USB OTG atau pengujian simulasi lapangan.</p>
+    </div>
+  </aside>
+
+  <!-- Mobile Top Header -->
+  <header class="md:hidden bg-white border-b border-slate-200 sticky top-0 z-30 px-4 py-3 flex items-center justify-between no-print">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-agro-500 to-agro-700 text-white flex items-center justify-center shadow-sm">
+        <i class="fas fa-seedling"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-slate-800 text-base leading-none">AgroSense 8-in-1</h1>
+        <p class="text-[11px] text-slate-500 mt-0.5" id="header-land-name">Lahan Utama</p>
+      </div>
+    </div>
+    <div id="mobile-conn-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
+      <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+      <span>Simulasi</span>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="main-container" class="md:ml-64 max-w-6xl mx-auto px-4 sm:px-6 pt-5 md:pt-8">
+
+    <!-- Header Khusus Saat Cetak PDF -->
+    <div class="print-header hidden">
+      <div class="flex justify-between items-center">
+        <div>
+          <h1 class="text-2xl font-bold text-agro-800">LAPORAN ANALISIS KESEHATAN TANAH 8-IN-1</h1>
+          <p class="text-sm text-slate-600">Sistem Pemantauan & Rekomendasi Pemupukan Presisi - AgroSense</p>
+        </div>
+        <div class="text-right text-xs text-slate-600">
+          <p id="print-date-text">Tanggal: -</p>
+          <p id="print-land-text">Lahan: -</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: DASHBOARD & SENSOR (USB CH340 + MODE SIMULASI)                 -->
+    <!-- ===================================================================== -->
+    <section id="tab-sensor" class="tab-content active space-y-6">
+      
+      <!-- Banner Status & Koneksi Perangkat Keras -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 card-shadow">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-md bg-agro-100 text-agro-800 text-xs font-bold uppercase tracking-wider">Hardware & Telemetry</span>
+              <span id="serial-support-badge" class="text-xs text-slate-500"></span>
+            </div>
+            <h2 class="text-xl font-bold text-slate-800 mt-1.5">Koneksi Sensor Tanah 8-in-1 (RS485 / CH340)</h2>
+            <p class="text-sm text-slate-500 mt-0.5">Hubungkan probe melalui adaptor USB-to-RS485 CH340 atau gunakan mode simulasi/manual di bawah.</p>
+          </div>
+
+          <!-- Kontrol USB Serial -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="baud-rate-select" class="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-agro-500">
+              <option value="4800">4800 bps (Default NPK)</option>
+              <option value="9600" selected>9600 bps (Modbus Std)</option>
+            </select>
+            
+            <button id="btn-connect-usb" onclick="toggleUsbSerial()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl text-sm transition flex items-center gap-2 shadow-sm">
+              <i class="fab fa-usb"></i>
+              <span id="btn-connect-text">Hubungkan USB CH340</span>
+            </button>
+
+            <button id="btn-poll-modbus" onclick="sendModbusQuery()" disabled class="px-4 py-2.5 bg-agro-600 hover:bg-agro-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold rounded-xl text-sm transition flex items-center gap-2">
+              <i class="fas fa-sync-alt"></i>
+              <span>Baca Modbus</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Preset Simulasi & Kontrol Manual -->
+        <div class="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">Preset Simulasi Cepat:</span>
+            <button onclick="applyPreset('sehat_padi')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
+              <i class="fas fa-check-circle mr-1"></i> Tanah Sehat Padi
+            </button>
+            <button onclick="applyPreset('asam_kurang_n')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold transition">
+              <i class="fas fa-exclamation-triangle mr-1"></i> Tanah Asam & Kurang N
+            </button>
+            <button onclick="applyPreset('salinitas_tinggi')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+              <i class="fas fa-radiation mr-1"></i> Salinitas & EC Tinggi
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-live-sim" onclick="toggleLiveSimulation()" class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition flex items-center gap-1.5">
+              <i class="fas fa-wave-square"></i>
+              <span id="live-sim-text">Fluktuasi Live: OFF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Log Hexadecimal Serial (Collapsible / Mini Console) -->
+        <div id="serial-console-box" class="mt-4 bg-slate-900 text-emerald-400 font-mono text-xs p-3 rounded-xl hidden">
+          <div class="flex justify-between items-center text-slate-400 border-b border-slate-800 pb-1.5 mb-1.5">
+            <span><i class="fas fa-terminal mr-1.5"></i>Monitor Frame Modbus RTU (CH340)</span>
+            <button onclick="clearSerialLog()" class="hover:text-white text-[11px]">Bersihkan</button>
+          </div>
+          <div id="serial-log-content" class="max-h-24 overflow-y-auto space-y-1 text-[11px]">
+            <div>[INFO] Frame Query Default: 01 03 00 00 00 08 44 0C</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid 8 Kartu Parameter Sensor (Dapat Diedit Langsung / Real-Time) -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i class="fas fa-sliders-h text-agro-600"></i>
+            <span>Pembacaan 8 Parameter Tanah (Klik angka untuk edit manual)</span>
+          </h3>
+          <button onclick="switchTab('analisis')" class="text-sm font-semibold text-agro-600 hover:text-agro-700 flex items-center gap-1">
+            <span>Lanjut Analisis</span>
+            <i class="fas fa-arrow-right text-xs"></i>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" id="sensor-cards-grid">
+          <!-- Kartu dirender dinamis via JS agar sinkron dengan input manual & serial -->
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Cepat ke Analisis -->
+      <div class="bg-gradient-to-r from-agro-700 to-agro-600 rounded-2xl p-5 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center text-2xl shrink-0">
+            <i class="fas fa-microscope"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-base">Data Sensor Siap Dianalisis</h4>
+            <p class="text-xs sm:text-sm text-agro-100">Hitung skor kesehatan tanah & rekomendasi dosis pupuk spesifik komoditas sekarang.</p>
+          </div>
+        </div>
+        <button onclick="switchTab('analisis')" class="w-full sm:w-auto px-5 py-3 bg-white text-agro-800 hover:bg-agro-50 font-bold rounded-xl text-sm transition shadow-sm shrink-0">
+          Analisis & Hitung Pupuk <i class="fas fa-arrow-right ml-1.5"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: UKUR & ANALISIS AGRONOMI (DATA.G.DART LOGIC)                   -->
+    <!-- ===================================================================== -->
+    <section id="tab-analisis" class="tab-content space-y-6">
+      
+      <!-- Panel Konfigurasi Komoditas & Luas Lahan -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 card-shadow no-print">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Pilih Komoditas Tanaman</label>
+            <div class="relative">
+              <select id="crop-select" onchange="runAgronomyAnalysis()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-agro-500 appearance-none">
+                <option value="padi">🌾 Padi Ciherang</option>
+                <option value="jagung">🌽 Jagung Manis</option>
+                <option value="cabai">🌶️ Cabai Merah</option>
+              </select>
+              <i class="fas fa-chevron-down absolute right-4 top-3.5 text-slate-400 pointer-events-none text-xs"></i>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Luas Lahan Target</label>
+            <div class="flex rounded-xl overflow-hidden border border-slate-200 bg-slate-50 focus-within:ring-2 focus-within:ring-agro-500">
+              <input type="number" id="land-area-input" value="1.0" step="0.05" min="0.01" oninput="runAgronomyAnalysis()" class="w-full px-4 py-3 bg-transparent text-sm font-bold text-slate-800 focus:outline-none">
+              <select id="land-unit-select" onchange="runAgronomyAnalysis()" class="px-3 py-3 bg-slate-200/70 text-xs font-bold text-slate-700 border-l border-slate-200 focus:outline-none">
+                <option value="ha">Hektar (ha)</option>
+                <option value="m2">Meter² (m²)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button onclick="saveCurrentAnalysis()" class="flex-1 px-4 py-3 bg-agro-600 hover:bg-agro-700 text-white font-semibold rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-sm">
+              <i class="fas fa-save"></i>
+              <span>Simpan Riwayat</span>
+            </button>
+            <button onclick="printPdfReport()" class="px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-sm" title="Cetak / Simpan Laporan PDF">
+              <i class="fas fa-file-pdf"></i>
+              <span class="hidden sm:inline">PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ringkasan Skor Kesehatan Tanah & Grafik Perbandingan -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Kartu Skor Utama (0-100) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 card-shadow flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Indeks Kesuburan Tanah</span>
+                <h3 class="text-lg font-bold text-slate-800 mt-0.5" id="analysis-crop-title">Padi Ciherang</h3>
+              </div>
+              <span id="score-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Sangat Baik</span>
+            </div>
+
+            <!-- Circular / Big Score Display -->
+            <div class="my-6 flex items-center justify-center">
+              <div class="relative w-40 h-40 rounded-full flex flex-col items-center justify-center border-8 border-agro-100 bg-agro-50/40" id="score-ring">
+                <span class="text-4xl font-extrabold text-slate-800" id="total-score-value">88</span>
+                <span class="text-xs font-semibold text-slate-500 mt-0.5">dari 100 Poin</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100 text-xs text-slate-600 space-y-1.5">
+            <div class="flex justify-between">
+              <span>Parameter Optimal:</span>
+              <span class="font-bold text-emerald-600" id="count-optimal">6 / 8 Parameter</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Perlu Penyesuaian:</span>
+              <span class="font-bold text-amber-600" id="count-warning">2 / 8 Parameter</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Luas Kalkulasi:</span>
+              <span class="font-bold text-slate-800" id="summary-area-text">1.00 Hektar (10.000 m²)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Perbandingan Aktual vs Target Ideal -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 card-shadow">
+          <div class="flex justify-between items-center mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-800">Profil Hara & Kondisi: Aktual vs Ideal</h3>
+              <p class="text-xs text-slate-500">Persentase pencapaian terhadap titik tengah target optimal komoditas (100% = Ideal)</p>
+            </div>
+          </div>
+          <div class="h-64 w-full">
+            <canvas id="comparisonChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rekomendasi Dosis Pupuk & Amelioran Otomatis -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 card-shadow">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-bold uppercase">Rekomendasi Agronomi</span>
+            <h3 class="text-lg font-bold text-slate-800 mt-1">Kebutuhan Pupuk & Pembenah Tanah</h3>
+          </div>
+          <p class="text-xs text-slate-500">*Dosis per hektar dibulatkan ke kelipatan 25 kg untuk kemudahan aplikasi lapangan.</p>
+        </div>
+
+        <!-- Alert Amelioran pH / Salinitas jika ada -->
+        <div id="soil-amendment-alert" class="mt-4 hidden"></div>
+
+        <!-- Grid 4 Kartu Pupuk Utama -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4" id="fertilizer-cards-grid">
+          <!-- Diisi via JS -->
+        </div>
+      </div>
+
+      <!-- Tabel Evaluasi Detail 8 Parameter -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 card-shadow overflow-hidden">
+        <div class="p-5 border-b border-slate-100">
+          <h3 class="text-base font-bold text-slate-800">Rincian Evaluasi 8 Parameter Tanah</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                <th class="py-3 px-4 font-semibold">Parameter</th>
+                <th class="py-3 px-4 font-semibold">Nilai Aktual</th>
+                <th class="py-3 px-4 font-semibold">Rentang Ideal</th>
+                <th class="py-3 px-4 font-semibold">Status</th>
+                <th class="py-3 px-4 font-semibold text-right">Skor Poin</th>
+              </tr>
+            </thead>
+            <tbody id="parameter-detail-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Diisi via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: RIWAYAT & TREN PENGUKURAN                                      -->
+    <!-- ===================================================================== -->
+    <section id="tab-riwayat" class="tab-content space-y-6">
+      
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+        <div>
+          <h2 class="text-xl font-bold text-slate-800">Riwayat & Tren Kesuburan Lahan</h2>
+          <p class="text-sm text-slate-500">Pantau perubahan skor kesehatan tanah dan kestabilan pH dari waktu ke waktu.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportHistoryToCSV()" class="px-4 py-2.5 bg-agro-600 hover:bg-agro-700 text-white font-semibold rounded-xl text-sm transition flex items-center gap-2 shadow-sm">
+            <i class="fas fa-file-csv"></i>
+            <span>Ekspor CSV</span>
+          </button>
+          <button onclick="confirmClearHistory()" class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold rounded-xl text-sm transition" title="Hapus Semua Riwayat">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Grafik Garis Tren Skor & pH -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+        <h3 class="text-base font-bold text-slate-800 mb-4">Grafik Tren Skor Kesehatan Tanah & pH</h3>
+        <div class="h-72 w-full">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Daftar Kartu / Tabel Riwayat -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+          <h3 class="text-base font-bold text-slate-800">Log Pengukuran Tersimpan</h3>
+          <span class="text-xs font-semibold text-slate-500" id="history-count-label">0 Data</span>
+        </div>
+        <div id="history-list-container" class="divide-y divide-slate-100">
+          <!-- Diisi via JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: PROFIL LAHAN & CUACA AGROKLIMAT                                -->
+    <!-- ===================================================================== -->
+    <section id="tab-profil" class="tab-content space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Form Profil Petani & Lahan -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+          <div class="flex items-center gap-3 pb-4 border-b border-slate-100 mb-5">
+            <div class="w-10 h-10 rounded-xl bg-agro-100 text-agro-700 flex items-center justify-center">
+              <i class="fas fa-id-card"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-800">Profil Petani & Identitas Lahan</h2>
+              <p class="text-xs text-slate-500">Data ini akan otomatis disertakan pada laporan cetak PDF dan riwayat.</p>
+            </div>
+          </div>
+
+          <form id="profile-form" onsubmit="saveLandProfile(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Petani / Pengelola</label>
+                <input type="text" id="prof-farmer" required placeholder="Contoh: Fatur" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-agro-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Blok / Lahan</label>
+                <input type="text" id="prof-land-name" required placeholder="Contoh: Lahan Sawah Blok A" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-agro-500">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Lokasi / Wilayah</label>
+                <input type="text" id="prof-location" required placeholder="Contoh: Jawa Tengah, Indonesia" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-agro-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Koordinat GPS (Opsional)</label>
+                <div class="flex gap-2">
+                  <input type="text" id="prof-coords" placeholder="-7.1509, 110.1402" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-agro-500">
+                  <button type="button" onclick="detectGpsLocation()" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm transition" title="Ambil Lokasi GPS Saat Ini">
+                    <i class="fas fa-location-crosshairs"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Luas Lahan Default (Hektar)</label>
+                <input type="number" step="0.05" min="0.01" id="prof-default-area" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-agro-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Komoditas Utama</label>
+                <select id="prof-default-crop" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-agro-500">
+                  <option value="padi">Padi Ciherang</option>
+                  <option value="jagung">Jagung Manis</option>
+                  <option value="cabai">Cabai Merah</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <button type="submit" class="w-full sm:w-auto px-6 py-3 bg-agro-600 hover:bg-agro-700 text-white font-bold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+                <i class="fas fa-check"></i>
+                <span>Simpan Pengaturan Lahan</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Widget Cuaca Agroklimat & Jadwal Pemupukan -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-gradient-to-br from-sky-600 to-blue-700 rounded-2xl p-6 text-white shadow-md">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-semibold">Agroklimat & Cuaca</span>
+                <h3 class="text-lg font-bold mt-2" id="weather-location-title">Jawa Tengah</h3>
+                <p class="text-xs text-sky-100" id="weather-coords-subtitle">Estimasi Kondisi Mikroklimat Lahan</p>
+              </div>
+              <div class="text-right">
+                <i class="fas fa-cloud-sun text-4xl text-amber-300"></i>
+                <p class="text-2xl font-extrabold mt-1" id="weather-temp">29°C</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mt-6 pt-4 border-t border-white/15 text-center">
+              <div class="bg-white/10 rounded-xl p-2.5">
+                <p class="text-[11px] text-sky-100">Kelembapan Udara</p>
+                <p class="text-sm font-bold mt-0.5" id="weather-humidity">74%</p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-2.5">
+                <p class="text-[11px] text-sky-100">Peluang Hujan</p>
+                <p class="text-sm font-bold mt-0.5" id="weather-rain">25%</p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-2.5">
+                <p class="text-[11px] text-sky-100">Kecepatan Angin</p>
+                <p class="text-sm font-bold mt-0.5" id="weather-wind">11 km/j</p>
+              </div>
+            </div>
+
+            <div class="mt-4 bg-white/15 rounded-xl p-3.5 text-xs leading-relaxed">
+              <p class="font-bold text-amber-200 mb-1"><i class="fas fa-calendar-check mr-1"></i> Rekomendasi Waktu Pemupukan:</p>
+              <p id="weather-advice">Kondisi cerah berawan dengan peluang hujan rendah. Sangat ideal untuk aplikasi pemupukan tabur pada pagi hari (06.30 - 09.30) agar penyerapan maksimal dan meminimalkan penguapan Urea.</p>
+            </div>
+          </div>
+
+          <!-- Panduan Singkat Wiring Hardware -->
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+            <h4 class="font-bold text-sm text-slate-800 mb-2 flex items-center gap-2">
+              <i class="fas fa-info-circle text-agro-600"></i>
+              <span>Referensi Protokol Sensor CH340</span>
+            </h4>
+            <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+              <li><strong>Koneksi:</strong> Android/PC &rarr; OTG &rarr; USB-RS485 (CH340) &rarr; Probe 8-in-1.</li>
+              <li><strong>Frame Request (Hex):</strong> <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">01 03 00 00 00 08 44 0C</code></li>
+              <li><strong>Browser Support:</strong> Chrome / Edge Desktop & Android (via Web Serial API).</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar (Mobile First) -->
+  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 px-2 py-1.5 flex justify-around items-center shadow-[0_-4px_12px_rgba(0,0,0,0.04)] no-print">
+    <button onclick="switchTab('sensor')" data-tab="sensor" class="nav-btn-mobile flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-agro-600 font-bold text-[11px] transition">
+      <i class="fas fa-microchip text-lg mb-1"></i>
+      <span>Sensor</span>
+    </button>
+    <button onclick="switchTab('analisis')" data-tab="analisis" class="nav-btn-mobile flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 font-medium text-[11px] transition">
+      <i class="fas fa-flask text-lg mb-1"></i>
+      <span>Analisis</span>
+    </button>
+    <button onclick="switchTab('riwayat')" data-tab="riwayat" class="nav-btn-mobile flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 font-medium text-[11px] transition">
+      <i class="fas fa-chart-line text-lg mb-1"></i>
+      <span>Riwayat</span>
+    </button>
+    <button onclick="switchTab('profil')" data-tab="profil" class="nav-btn-mobile flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 font-medium text-[11px] transition">
+      <i class="fas fa-tractor text-lg mb-1"></i>
+      <span>Lahan</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA APLIKASI & MESIN AGRONOMI (JAVASCRIPT)                         -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. STATE GLOBAL & STANDAR PARAMETER AGRONOMI (REKONSTRUKSI data.g.dart)
+    // -----------------------------------------------------------------------
+    const CROP_STANDARDS = {
+      padi: {
+        name: 'Padi Ciherang',
+        icon: '🌾',
+        params: {
+          moisture: { label: 'Kelembapan Tanah', unit: '%', min: 70, max: 85, icon: 'fa-tint', color: 'blue' },
+          temp:     { label: 'Suhu Tanah', unit: '°C', min: 25, max: 32, icon: 'fa-thermometer-half', color: 'orange' },
+          ph:       { label: 'pH Tanah', unit: 'pH', min: 5.5, max: 6.8, icon: 'fa-vial', color: 'purple' },
+          ec:       { label: 'Konduktivitas (EC)', unit: 'dS/m', min: 0.5, max: 1.5, icon: 'fa-bolt', color: 'amber' },
+          salinity: { label: 'Salinitas', unit: 'ppm', min: 100, max: 1000, icon: 'fa-water', color: 'cyan' },
+          n:        { label: 'Nitrogen (N)', unit: 'mg/kg', min: 100, max: 150, icon: 'fa-leaf', color: 'emerald' },
+          p:        { label: 'Fosfor (P)', unit: 'mg/kg', min: 25, max: 45, icon: 'fa-seedling', color: 'teal' },
+          k:        { label: 'Kalium (K)', unit: 'mg/kg', min: 100, max: 150, icon: 'fa-spa', color: 'indigo' }
+        }
+      },
+      jagung: {
+        name: 'Jagung Manis',
+        icon: '🌽',
+        params: {
+          moisture: { label: 'Kelembapan Tanah', unit: '%', min: 60, max: 75, icon: 'fa-tint', color: 'blue' },
+          temp:     { label: 'Suhu Tanah', unit: '°C', min: 24, max: 30, icon: 'fa-thermometer-half', color: 'orange' },
+          ph:       { label: 'pH Tanah', unit: 'pH', min: 5.8, max: 7.0, icon: 'fa-vial', color: 'purple' },
+          ec:       { label: 'Konduktivitas (EC)', unit: 'dS/m', min: 0.8, max: 1.8, icon: 'fa-bolt', color: 'amber' },
+          salinity: { label: 'Salinitas', unit: 'ppm', min: 150, max: 1200, icon: 'fa-water', color: 'cyan' },
+          n:        { label: 'Nitrogen (N)', unit: 'mg/kg', min: 120, max: 180, icon: 'fa-leaf', color: 'emerald' },
+          p:        { label: 'Fosfor (P)', unit: 'mg/kg', min: 30, max: 50, icon: 'fa-seedling', color: 'teal' },
+          k:        { label: 'Kalium (K)', unit: 'mg/kg', min: 120, max: 170, icon: 'fa-spa', color: 'indigo' }
+        }
+      },
+      cabai: {
+        name: 'Cabai Merah',
+        icon: '🌶️',
+        params: {
+          moisture: { label: 'Kelembapan Tanah', unit: '%', min: 60, max: 70, icon: 'fa-tint', color: 'blue' },
+          temp:     { label: 'Suhu Tanah', unit: '°C', min: 22, max: 28, icon: 'fa-thermometer-half', color: 'orange' },
+          ph:       { label: 'pH Tanah', unit: 'pH', min: 6.0, max: 6.8, icon: 'fa-vial', color: 'purple' },
+          ec:       { label: 'Konduktivitas (EC)', unit: 'dS/m', min: 1.0, max: 2.0, icon: 'fa-bolt', color: 'amber' },
+          salinity: { label: 'Salinitas', unit: 'ppm', min: 200, max: 1200, icon: 'fa-water', color: 'cyan' },
+          n:        { label: 'Nitrogen (N)', unit: 'mg/kg', min: 120, max: 160, icon: 'fa-leaf', color: 'emerald' },
+          p:        { label: 'Fosfor (P)', unit: 'mg/kg', min: 35, max: 60, icon: 'fa-seedling', color: 'teal' },
+          k:        { label: 'Kalium (K)', unit: 'mg/kg', min: 150, max: 200, icon: 'fa-spa', color: 'indigo' }
+        }
+      }
+    };
+
+    // Data Pembacaan Sensor Saat Ini (Default awal: kondisi cukup baik)
+    let currentSensorData = {
+      moisture: 74.5,
+      temp: 27.8,
+      ph: 6.2,
+      ec: 1.15,
+      salinity: 640,
+      n: 118,
+      p: 34,
+      k: 125
+    };
+
+    // State Koneksi Serial & Simulasi
+    let serialPort = null;
+    let serialReader = null;
+    let isSerialConnected = false;
+    let liveSimInterval = null;
+    let lastAnalysisResult = null;
+    let selectedModalHistoryId = null;
+
+    // Chart Instances
+    let comparisonChartInstance = null;
+    let trendChartInstance = null;
+
+    // -----------------------------------------------------------------------
+    // 2. INISIALISASI APLIKASI & STORAGE
+    // -----------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      checkWebSerialSupport();
+      loadLandProfile();
+      seedInitialHistoryIfEmpty();
+      renderSensorCards();
+      runAgronomyAnalysis();
+      renderHistorySection();
+    });
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-800 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-700 text-white border-rose-600',
+        info: 'bg-slate-800 text-white border-slate-700'
+      };
+      const icons = {
+        success: 'fa-check-circle',
+        warning: 'fa-exclamation-triangle',
+        error: 'fa-times-circle',
+        info: 'fa-info-circle'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 transform translate-y-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fas ${icons[type]}"></i><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. NAVIGASI TAB RESPONSIVE
+    // -----------------------------------------------------------------------
+    function switchTab(tabId) {
+      // Sembunyikan semua tab
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.getElementById(`tab-${tabId}`).classList.add('active');
+
+      // Update style tombol desktop
+      document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition bg-agro-50 text-agro-700';
+        } else {
+          btn.className = 'nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition';
+        }
+      });
+
+      // Update style tombol mobile
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'nav-btn-mobile flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-agro-600 font-bold text-[11px] transition bg-agro-50/70';
+        } else {
+          btn.className = 'nav-btn-mobile flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 font-medium text-[11px] transition';
+        }
+      });
+
+      // Refresh grafik saat tab dibuka agar ukuran canvas responsif sempurna
+      if (tabId === 'analisis') {
+        runAgronomyAnalysis();
+      } else if (tabId === 'riwayat') {
+        renderHistorySection();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. KONEKSI USB SERIAL (CH340 / MODBUS RTU) & SIMULASI
+    // -----------------------------------------------------------------------
+    function checkWebSerialSupport() {
+      const badge = document.getElementById('serial-support-badge');
+      if ('serial' in navigator) {
+        badge.innerHTML = '<span class="text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>Browser Mendukung Web Serial</span>';
+      } else {
+        badge.innerHTML = '<span class="text-amber-600 font-medium"><i class="fas fa-info-circle mr-1"></i>Gunakan Chrome/Edge untuk USB OTG (Mode Simulasi Siap)</span>';
+      }
+    }
+
+    function appendSerialLog(text) {
+      const box = document.getElementById('serial-console-box');
+      const content = document.getElementById('serial-log-content');
+      box.classList.remove('hidden');
+      const line = document.createElement('div');
+      const time = new Date().toLocaleTimeString('id-ID');
+      line.textContent = `[${time}] ${text}`;
+      content.appendChild(line);
+      content.scrollTop = content.scrollHeight;
+    }
+
+    function clearSerialLog() {
+      document.getElementById('serial-log-content').innerHTML = '';
+    }
+
+    async function toggleUsbSerial() {
+      if (isSerialConnected) {
+        await disconnectUsbSerial();
+        return;
+      }
+
+      if (!('serial' in navigator)) {
+        showToast('Browser ini tidak mendukung Web Serial API. Gunakan Chrome di Desktop/Android atau pakai Mode Simulasi.', 'warning');
+        return;
+      }
+
+      try {
+        // Meminta pengguna memilih port USB (CH340 Vendor ID 0x1A86 umumnya muncul di daftar)
+        serialPort = await navigator.serial.requestPort();
+        const baudRate = parseInt(document.getElementById('baud-rate-select').value, 10);
+        await serialPort.open({ baudRate: baudRate, dataBits: 8, stopBits: 1, parity: 'none' });
+
+        isSerialConnected = true;
+        stopLiveSimulation();
+        updateConnectionUI(true);
+        appendSerialLog(`Terhubung ke port serial USB @ ${baudRate} bps.`);
+        showToast('Berhasil terhubung ke adaptor USB CH340!', 'success');
+
+        readSerialLoop();
+        // Otomatis kirim query pertama
+        setTimeout(sendModbusQuery, 500);
+      } catch (err) {
+        console.error(err);
+        showToast('Koneksi USB dibatalkan atau gagal dibuka.', 'error');
+      }
+    }
+
+    async function disconnectUsbSerial() {
+      try {
+        if (serialReader) {
+          await serialReader.cancel();
+          serialReader = null;
+        }
+        if (serialPort) {
+          await serialPort.close();
+          serialPort = null;
+        }
+      } catch (e) {
+        console.warn(e);
+      }
+      isSerialConnected = false;
+      updateConnectionUI(false);
+      appendSerialLog('Koneksi USB diputus.');
+      showToast('Koneksi USB Serial diputus.', 'info');
+    }
+
+    function updateConnectionUI(connected) {
+      const btnText = document.getElementById('btn-connect-text');
+      const btnConnect = document.getElementById('btn-connect-usb');
+      const btnPoll = document.getElementById('btn-poll-modbus');
+      const sideDot = document.getElementById('sidebar-status-dot');
+      const sideText = document.getElementById('sidebar-status-text');
+      const mobBadge = document.getElementById('mobile-conn-badge');
+
+      if (connected) {
+        btnText.textContent = 'Putuskan USB';
+        btnConnect.className = 'px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-sm transition flex items-center gap-2 shadow-sm';
+        btnPoll.disabled = false;
+        sideDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping';
+        sideText.textContent = 'Sensor CH340 Terhubung';
+        mobBadge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold';
+        mobBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>USB Aktif</span>';
+      } else {
+        btnText.textContent = 'Hubungkan USB CH340';
+        btnConnect.className = 'px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl text-sm transition flex items-center gap-2 shadow-sm';
+        btnPoll.disabled = true;
+        sideDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+        sideText.textContent = 'Mode Simulasi Aktif';
+        mobBadge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold';
+        mobBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span>Simulasi</span>';
+      }
+    }
+
+    // Mengirim Frame Standar Sensor Tanah 8-in-1 Modbus RTU: 01 03 00 00 00 08 44 0C
+    async function sendModbusQuery() {
+      if (!serialPort || !serialPort.writable) return;
+      try {
+        const writer = serialPort.writable.getWriter();
+        const modbusFrame = new Uint8Array([0x01, 0x03, 0x00, 0x00, 0x00, 0x08, 0x44, 0x0C]);
+        await writer.write(modbusFrame);
+        writer.releaseLock();
+        appendSerialLog('TX -> 01 03 00 00 00 08 44 0C');
+      } catch (err) {
+        appendSerialLog('ERR TX: ' + err.message);
+      }
+    }
+
+    async function readSerialLoop() {
+      let rxBuffer = [];
+      while (serialPort && serialPort.readable && isSerialConnected) {
+        serialReader = serialPort.readable.getReader();
+        try {
+          while (true) {
+            const { value, done } = await serialReader.read();
+            if (done) break;
+            if (value) {
+              rxBuffer.push(...value);
+              // Frame respon 8 register = 1 (addr) + 1 (func) + 1 (len=16) + 16 (data) + 2 (CRC) = 21 byte
+              if (rxBuffer.length >= 21) {
+                const hexStr = rxBuffer.slice(0, 21).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+                appendSerialLog(`RX <- ${hexStr}`);
+                parseModbusResponse(rxBuffer.slice(0, 21));
+                rxBuffer = rxBuffer.slice(21);
+              }
+            }
+          }
+        } catch (err) {
+          appendSerialLog('ERR RX: ' + err.message);
+        } finally {
+          serialReader.releaseLock();
+        }
+      }
+    }
+
+    // Parsing Register Modbus RTU 8-in-1 Sensor Tanah Umum
+    function parseModbusResponse(bytes) {
+      if (bytes[0] !== 0x01 || bytes[1] !== 0x03) return;
+      const getUint16 = (idx) => (bytes[idx] << 8) | bytes[idx + 1];
+
+      // Skala standar sensor tanah RS485 Tiongkok (JXCT / CWT 7-in-1 / 8-in-1)
+      const moisture = +(getUint16(3) / 10).toFixed(1);
+      const temp     = +(getUint16(5) / 10).toFixed(1);
+      const ec       = +(getUint16(7) / 1000).toFixed(2);
+      const ph       = +(getUint16(9) / 10).toFixed(1);
+      const n        = getUint16(11);
+      const p        = getUint16(13);
+      const k        = getUint16(15);
+      const salinity = getUint16(17) || Math.round(ec * 550);
+
+      currentSensorData = { moisture, temp, ph, ec, salinity, n, p, k };
+      renderSensorCards();
+      runAgronomyAnalysis();
+      showToast('Data sensor real-time berhasil diperbarui!', 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. PRESET SIMULASI & KARTU PARAMETER INTERAKTIF
+    // -----------------------------------------------------------------------
+    function applyPreset(presetType) {
+      if (presetType === 'sehat_padi') {
+        currentSensorData = { moisture: 78.0, temp: 28.2, ph: 6.2, ec: 1.05, salinity: 580, n: 128, p: 36, k: 132 };
+        document.getElementById('crop-select').value = 'padi';
+        showToast('Preset "Tanah Sehat Padi" diterapkan.', 'success');
+      } else if (presetType === 'asam_kurang_n') {
+        currentSensorData = { moisture: 58.0, temp: 29.5, ph: 4.8, ec: 0.65, salinity: 340, n: 68, p: 22, k: 95 };
+        showToast('Preset "Tanah Asam & Defisiensi Nitrogen" diterapkan.', 'warning');
+      } else if (presetType === 'salinitas_tinggi') {
+        currentSensorData = { moisture: 52.0, temp: 33.4, ph: 7.7, ec: 2.65, salinity: 1680, n: 105, p: 44, k: 185 };
+        showToast('Preset "Salinitas & EC Tinggi" diterapkan.', 'error');
+      }
+      renderSensorCards();
+      runAgronomyAnalysis();
+    }
+
+    function toggleLiveSimulation() {
+      const btnText = document.getElementById('live-sim-text');
+      if (liveSimInterval) {
+        stopLiveSimulation();
+        showToast('Simulasi fluktuasi live dihentikan.', 'info');
+      } else {
+        liveSimInterval = setInterval(() => {
+          const jitter = (val, range, dec = 1) => {
+            const delta = (Math.random() - 0.5) * range;
+            return Math.max(0, +(val + delta).toFixed(dec));
+          };
+          currentSensorData.moisture = Math.min(100, jitter(currentSensorData.moisture, 0.8, 1));
+          currentSensorData.temp = jitter(currentSensorData.temp, 0.3, 1);
+          currentSensorData.ph = Math.min(14, jitter(currentSensorData.ph, 0.08, 1));
+          currentSensorData.ec = jitter(currentSensorData.ec, 0.04, 2);
+          currentSensorData.salinity = Math.round(currentSensorData.ec * 560);
+          currentSensorData.n = Math.round(jitter(currentSensorData.n, 3, 0));
+          currentSensorData.p = Math.round(jitter(currentSensorData.p, 2, 0));
+          currentSensorData.k = Math.round(jitter(currentSensorData.k, 3, 0));
+          renderSensorCards();
+        }, 2000);
+        btnText.textContent = 'Fluktuasi Live: ON';
+        showToast('Simulasi fluktuasi sensor aktif (update tiap 2 detik).', 'info');
+      }
+    }
+
+    function stopLiveSimulation() {
+      if (liveSimInterval) {
+        clearInterval(liveSimInterval);
+        liveSimInterval = null;
+      }
+      document.getElementById('live-sim-text').textContent = 'Fluktuasi Live: OFF';
+    }
+
+    function renderSensorCards() {
+      const grid = document.getElementById('sensor-cards-grid');
+      const cropKey = document.getElementById('crop-select')?.value || 'padi';
+      const standards = CROP_STANDARDS[cropKey].params;
+
+      const colorMap = {
+        blue: 'bg-blue-50 text-blue-600 border-blue-100',
+        orange: 'bg-orange-50 text-orange-600 border-orange-100',
+        purple: 'bg-purple-50 text-purple-600 border-purple-100',
+        amber: 'bg-amber-50 text-amber-600 border-amber-100',
+        cyan: 'bg-cyan-50 text-cyan-600 border-cyan-100',
+        emerald: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+        teal: 'bg-teal-50 text-teal-600 border-teal-100',
+        indigo: 'bg-indigo-50 text-indigo-600 border-indigo-100'
+      };
+
+      grid.innerHTML = Object.keys(standards).map(key => {
+        const meta = standards[key];
+        const val = currentSensorData[key];
+        const isOptimal = val >= meta.min && val <= meta.max;
+        const statusDot = isOptimal
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-500" title="Optimal"></span>'
+          : '<span class="w-2 h-2 rounded-full bg-amber-500" title="Perlu Perhatian"></span>';
+
+        const step = (key === 'ec') ? '0.05' : (key === 'ph' || key === 'moisture' || key === 'temp') ? '0.1' : '1';
+
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 hover:border-agro-300 transition flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-9 h-9 rounded-xl ${colorMap[meta.color]} border flex items-center justify-center">
+                <i class="fas ${meta.icon}"></i>
+              </div>
+              <div class="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded-full border border-slate-100">
+                ${statusDot}
+                <span class="text-[10px] font-semibold text-slate-500">Target: ${meta.min}-${meta.max}</span>
+              </div>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-500">${meta.label}</p>
+              <div class="flex items-baseline gap-1 mt-1">
+                <input 
+                  type="number" 
+                  step="${step}" 
+                  value="${val}" 
+                  onchange="updateSingleParameter('${key}', this.value)"
+                  class="w-24 text-2xl font-extrabold text-slate-800 bg-transparent border-b border-dashed border-slate-300 focus:border-agro-500 focus:outline-none py-0.5"
+                >
+                <span class="text-xs font-bold text-slate-400">${meta.unit}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSingleParameter(key, rawVal) {
+      const parsed = parseFloat(rawVal);
+      if (!isNaN(parsed) && parsed >= 0) {
+        currentSensorData[key] = parsed;
+        if (key === 'ec') {
+          currentSensorData.salinity = Math.round(parsed * 560);
+        }
+        renderSensorCards();
+        runAgronomyAnalysis();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. MESIN ANALISIS AGRONOMI & KALKULATOR DOSIS PUPUK
+    // -----------------------------------------------------------------------
+    function roundTo25(value) {
+      if (value <= 0) return 0;
+      return Math.ceil(value / 25) * 25;
+    }
+
+    function runAgronomyAnalysis() {
+      const cropKey = document.getElementById('crop-select').value;
+      const cropMeta = CROP_STANDARDS[cropKey];
+      const rawArea = parseFloat(document.getElementById('land-area-input').value) || 1;
+      const unit = document.getElementById('land-unit-select').value;
+      const areaInHa = unit === 'ha' ? rawArea : rawArea / 10000;
+
+      document.getElementById('analysis-crop-title').textContent = `${cropMeta.icon} ${cropMeta.name}`;
+      document.getElementById('summary-area-text').textContent = `${areaInHa.toFixed(2)} Hektar (${Math.round(areaInHa * 10000).toLocaleString('id-ID')} m²)`;
+
+      let totalScore = 0;
+      let optimalCount = 0;
+      const paramEvaluations = [];
+      const chartLabels = [];
+      const chartActualPct = [];
+      const chartIdealPct = [];
+
+      Object.keys(cropMeta.params).forEach(key => {
+        const p = cropMeta.params[key];
+        const actual = currentSensorData[key];
+        const midIdeal = (p.min + p.max) / 2;
+        let points = 12.5;
+        let status = 'Optimal';
+        let statusClass = 'bg-emerald-100 text-emerald-800';
+
+        if (actual < p.min) {
+          const deficitRatio = (p.min - actual) / (p.min || 1);
+          points = Math.max(0, 12.5 * (1 - deficitRatio * 1.4));
+          status = 'Kurang';
+          statusClass = 'bg-amber-100 text-amber-800';
+        } else if (actual > p.max) {
+          const excessRatio = (actual - p.max) / (p.max || 1);
+          points = Math.max(0, 12.5 * (1 - excessRatio * 1.4));
+          status = 'Berlebih';
+          statusClass = 'bg-rose-100 text-rose-800';
+        } else {
+          optimalCount++;
+        }
+
+        totalScore += points;
+        paramEvaluations.push({
+          key,
+          label: p.label,
+          unit: p.unit,
+          actual,
+          min: p.min,
+          max: p.max,
+          status,
+          statusClass,
+          points: +points.toFixed(1)
+        });
+
+        // Data grafik dinormalisasi ke persen terhadap titik tengah ideal (100% = ideal)
+        chartLabels.push(p.label.split(' ')[0]);
+        const pct = Math.min(160, Math.round((actual / midIdeal) * 100));
+        chartActualPct.push(pct);
+        chartIdealPct.push(100);
+      });
+
+      const finalScore = Math.round(totalScore);
+      document.getElementById('total-score-value').textContent = finalScore;
+      document.getElementById('count-optimal').textContent = `${optimalCount} / 8 Parameter`;
+      document.getElementById('count-warning').textContent = `${8 - optimalCount} / 8 Parameter`;
+
+      // Styling Ring Skor
+      const scoreBadge = document.getElementById('score-badge');
+      const scoreRing = document.getElementById('score-ring');
+      if (finalScore >= 80) {
+        scoreBadge.textContent = 'Sangat Subur';
+        scoreBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        scoreRing.className = 'relative w-40 h-40 rounded-full flex flex-col items-center justify-center border-8 border-emerald-400 bg-emerald-50/50';
+      } else if (finalScore >= 60) {
+        scoreBadge.textContent = 'Cukup Baik';
+        scoreBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        scoreRing.className = 'relative w-40 h-40 rounded-full flex flex-col items-center justify-center border-8 border-amber-400 bg-amber-50/50';
+      } else {
+        scoreBadge.textContent = 'Perlu Perbaikan';
+        scoreBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+        scoreRing.className = 'relative w-40 h-40 rounded-full flex flex-col items-center justify-center border-8 border-rose-400 bg-rose-50/50';
+      }
+
+      // Perhitungan Dosis Pupuk (kg/ha)
+      // Konversi pendekatan agronomi lapisan olah tanah 20cm (1 mg/kg ~ 2 kg/ha unsur tersedia)
+      const nDeficit = Math.max(0, cropMeta.params.n.min - currentSensorData.n);
+      const pDeficit = Math.max(0, cropMeta.params.p.min - currentSensorData.p);
+      const kDeficit = Math.max(0, cropMeta.params.k.min - currentSensorData.k);
+
+      let ureaPerHa = nDeficit > 0 ? roundTo25((nDeficit * 2.0) / 0.46) : 75; // Dosis pemeliharaan min 75 kg/ha
+      let sp36PerHa = pDeficit > 0 ? roundTo25((pDeficit * 2.2) / 0.36) : 50;
+      let kclPerHa  = kDeficit > 0 ? roundTo25((kDeficit * 1.8) / 0.60) : 50;
+      let npkPerHa  = (nDeficit === 0 && pDeficit === 0 && kDeficit === 0) ? 100 : roundTo25(100 + (nDeficit + pDeficit + kDeficit) * 0.4);
+
+      // Batasi nilai maksimal agar tetap realistis secara agronomi
+      ureaPerHa = Math.min(350, ureaPerHa);
+      sp36PerHa = Math.min(300, sp36PerHa);
+      kclPerHa  = Math.min(250, kclPerHa);
+      npkPerHa  = Math.min(350, npkPerHa);
+
+      const fertilizers = [
+        {
+          name: 'Urea (46% N)',
+          role: 'Sumber Nitrogen Utama',
+          perHa: ureaPerHa,
+          total: +(ureaPerHa * areaInHa).toFixed(1),
+          note: nDeficit > 0 ? `Defisit N (${nDeficit} mg/kg)` : 'Dosis pemeliharaan vegetatif',
+          accent: 'border-emerald-200 bg-emerald-50/40'
+        },
+        {
+          name: 'SP-36 (36% P₂O₅)',
+          role: 'Penguat Akar & Bunga',
+          perHa: sp36PerHa,
+          total: +(sp36PerHa * areaInHa).toFixed(1),
+          note: pDeficit > 0 ? `Defisit P (${pDeficit} mg/kg)` : 'Dosis pemeliharaan generatif',
+          accent: 'border-teal-200 bg-teal-50/40'
+        },
+        {
+          name: 'KCl (60% K₂O)',
+          role: 'Kualitas Bulir / Buah',
+          perHa: kclPerHa,
+          total: +(kclPerHa * areaInHa).toFixed(1),
+          note: kDeficit > 0 ? `Defisit K (${kDeficit} mg/kg)` : 'Dosis pengisian & ketahanan',
+          accent: 'border-indigo-200 bg-indigo-50/40'
+        },
+        {
+          name: 'NPK 16-16-16',
+          role: 'Pupuk Majemuk Berimbang',
+          perHa: npkPerHa,
+          total: +(npkPerHa * areaInHa).toFixed(1),
+          note: 'Aplikasi dasar / susulan berimbang',
+          accent: 'border-blue-200 bg-blue-50/40'
+        }
+      ];
+
+      renderFertilizerCards(fertilizers, areaInHa);
+      renderAmendmentAlert(cropMeta.params);
+      renderParameterTable(paramEvaluations);
+      renderComparisonChart(chartLabels, chartActualPct, chartIdealPct);
+
+      // Simpan hasil analisis terakhir ke state untuk tombol "Simpan Riwayat"
+      lastAnalysisResult = {
+        cropKey,
+        cropName: cropMeta.name,
+        areaInHa,
+        score: finalScore,
+        sensor: { ...currentSensorData },
+        fertilizers
+      };
+    }
+
+    function renderFertilizerCards(fertilizers, areaInHa) {
+      const grid = document.getElementById('fertilizer-cards-grid');
+      grid.innerHTML = fertilizers.map(f => `
+        <div class="rounded-xl p-4 border ${f.accent} flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-start">
+              <h4 class="font-bold text-slate-800 text-sm">${f.name}</h4>
+              <i class="fas fa-sack-dollar text-slate-400 text-xs"></i>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">${f.role}</p>
+            <div class="mt-3 pt-3 border-t border-slate-200/60">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs text-slate-500">Dosis Standar:</span>
+                <span class="text-base font-extrabold text-slate-800">${f.perHa} <span class="text-xs font-semibold text-slate-500">kg/ha</span></span>
+              </div>
+              <div class="flex items-baseline justify-between mt-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+                <span class="text-xs font-semibold text-agro-700">Total Lahan (${areaInHa.toFixed(2)} ha):</span>
+                <span class="text-sm font-extrabold text-agro-700">${f.total} kg</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2.5 flex items-center gap-1">
+            <i class="fas fa-info-circle text-agro-600"></i> ${f.note}
+          </p>
+        </div>
+      `).join('');
+    }
+
+    function renderAmendmentAlert(params) {
+      const alertBox = document.getElementById('soil-amendment-alert');
+      const messages = [];
+
+      if (currentSensorData.ph < params.ph.min) {
+        const phDiff = (params.ph.min - currentSensorData.ph).toFixed(1);
+        const dolomitKgHa = roundTo25(phDiff * 1000);
+        messages.push(`<strong>Tanah Terlalu Asam (pH ${currentSensorData.ph}):</strong> Aplikasikan <strong>Kapur Pertanian / Dolomit ± ${dolomitKgHa} kg/ha</strong> 2 minggu sebelum pemupukan kimia agar unsur hara dapat diserap akar.`);
+      } else if (currentSensorData.ph > params.ph.max) {
+        messages.push(`<strong>Tanah Terlalu Basa / Alkalis (pH ${currentSensorData.ph}):</strong> Tambahkan bahan organik / kompos matang atau belerang pertanian (Sulfur) untuk menurunkan pH mendekati ${params.ph.max}.`);
+      }
+
+      if (currentSensorData.salinity > params.salinity.max || currentSensorData.ec > params.ec.max) {
+        messages.push(`<strong>Salinitas / EC Tinggi (${currentSensorData.salinity} ppm):</strong> Lakukan pencucian lahan (*leaching*) dengan air irigasi tawar berkualitas baik dan kurangi sementara pupuk berkadar garam tinggi (KCl).`);
+      }
+
+      if (messages.length > 0) {
+        alertBox.className = 'mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1.5';
+        alertBox.innerHTML = `<div class="font-bold text-amber-800 flex items-center gap-1.5"><i class="fas fa-exclamation-triangle"></i> Tindakan Pembenahan Tanah Wajib:</div>` + messages.map(m => `<p>• ${m}</p>`).join('');
+      } else {
+        alertBox.className = 'mt-4 hidden';
+      }
+    }
+
+    function renderParameterTable(evaluations) {
+      const tbody = document.getElementById('parameter-detail-tbody');
+      tbody.innerHTML = evaluations.map(item => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="py-3 px-4 font-semibold text-slate-800">${item.label}</td>
+          <td class="py-3 px-4 font-bold text-slate-900">${item.actual} <span class="text-xs font-normal text-slate-500">${item.unit}</span></td>
+          <td class="py-3 px-4 text-slate-600 text-xs font-medium">${item.min} – ${item.max} ${item.unit}</td>
+          <td class="py-3 px-4">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${item.statusClass}">${item.status}</span>
+          </td>
+          <td class="py-3 px-4 text-right font-bold text-slate-700">${item.points} / 12.5</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderComparisonChart(labels, actualPct, idealPct) {
+      const ctx = document.getElementById('comparisonChart').getContext('2d');
+      if (comparisonChartInstance) {
+        comparisonChartInstance.destroy();
+      }
+
+      comparisonChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Kondisi Aktual (%)',
+              data: actualPct,
+              backgroundColor: actualPct.map(v => (v >= 80 && v <= 120) ? '#10b981' : '#f59e0b'),
+              borderRadius: 6,
+              barPercentage: 0.6
+            },
+            {
+              label: 'Target Optimal (100%)',
+              data: idealPct,
+              type: 'line',
+              borderColor: '#0f172a',
+              borderDash: [5, 5],
+              borderWidth: 2,
+              pointRadius: 3,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 160,
+              ticks: { callback: val => val + '%', font: { size: 11 } },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              ticks: { font: { size: 11 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function printPdfReport() {
+      const profile = getLandProfile();
+      document.getElementById('print-date-text').textContent = `Tanggal Cetak: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })}`;
+      document.getElementById('print-land-text').textContent = `Lahan: ${profile.landName} (${profile.farmer})`;
+      window.print();
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. RIWAYAT PENGUKURAN (LOCALSTORAGE), GRAFIK TREN & EKSPOR CSV
+    // -----------------------------------------------------------------------
+    const HISTORY_STORAGE_KEY = 'agrosense_history_v1';
+
+    function getHistoryList() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function seedInitialHistoryIfEmpty() {
+      const existing = getHistoryList();
+      if (existing.length === 0) {
+        const samples = [
+          {
+            id: 'SMP-001',
+            timestamp: '2026-11-18T08:15:00',
+            landName: 'Lahan Sawah Blok A',
+            cropKey: 'padi',
+            cropName: 'Padi Ciherang',
+            areaInHa: 1.0,
+            score: 68,
+            sensor: { moisture: 65.0, temp: 29.1, ph: 5.2, ec: 0.72, salinity: 410, n: 85, p: 24, k: 98 },
+            fertilizers: [
+              { name: 'Urea (46% N)', perHa: 100, total: 100 },
+              { name: 'SP-36 (36% P₂O₅)', perHa: 50, total: 50 },
+              { name: 'KCl (60% K₂O)', perHa: 50, total: 50 },
+              { name: 'NPK 16-16-16', perHa: 125, total: 125 }
+            ]
+          },
+          {
+            id: 'SMP-002',
+            timestamp: '2026-12-02T07:45:00',
+            landName: 'Lahan Sawah Blok A',
+            cropKey: 'padi',
+            cropName: 'Padi Ciherang',
+            areaInHa: 1.0,
+            score: 81,
+            sensor: { moisture: 73.5, temp: 28.0, ph: 5.8, ec: 0.98, salinity: 540, n: 108, p: 30, k: 115 },
+            fertilizers: [
+              { name: 'Urea (46% N)', perHa: 75, total: 75 },
+              { name: 'SP-36 (36% P₂O₅)', perHa: 50, total: 50 },
+              { name: 'KCl (60% K₂O)', perHa: 50, total: 50 },
+              { name: 'NPK 16-16-16', perHa: 100, total: 100 }
+            ]
+          },
+          {
+            id: 'SMP-003',
+            timestamp: '2026-12-14T08:10:00',
+            landName: 'Lahan Sawah Blok A',
+            cropKey: 'padi',
+            cropName: 'Padi Ciherang',
+            areaInHa: 1.0,
+            score: 92,
+            sensor: { moisture: 76.0, temp: 27.6, ph: 6.2, ec: 1.12, salinity: 620, n: 124, p: 35, k: 130 },
+            fertilizers: [
+              { name: 'Urea (46% N)', perHa: 75, total: 75 },
+              { name: 'SP-36 (36% P₂O₅)', perHa: 50, total: 50 },
+              { name: 'KCl (60% K₂O)', perHa: 50, total: 50 },
+              { name: 'NPK 16-16-16', perHa: 100, total: 100 }
+            ]
+          }
+        ];
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(samples));
+      }
+    }
+
+    function saveCurrentAnalysis() {
+      if (!lastAnalysisResult) return;
+      const profile = getLandProfile();
+      const history = getHistoryList();
+
+      const newRecord = {
+        id: 'REC-' + Date.now().toString().slice(-6),
+        timestamp: new Date().toISOString(),
+        landName: profile.landName,
+        ...lastAnalysisResult
+      };
+
+      history.push(newRecord);
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+      showToast('Hasil pengukuran & analisis berhasil disimpan ke riwayat!', 'success');
+      renderHistorySection();
+    }
+
+    function renderHistorySection() {
+      const history = getHistoryList();
+      document.getElementById('history-count-label').textContent = `${history.length} Data Tersimpan`;
+
+      const container = document.getElementById('history-list-container');
+      if (history.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">Belum ada riwayat pengukuran tersimpan.</div>`;
+      } else {
+        // Tampilkan terbaru di paling atas
+        const reversed = [...history].reverse();
+        container.innerHTML = reversed.map(item => {
+          const dateFormatted = new Date(item.timestamp).toLocaleString('id-ID', {
+            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+          });
+          const badgeColor = item.score >= 80 ? 'bg-emerald-100 text-emerald-800' : item.score >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800';
+
+          return `
+            <div class="p-4 sm:p-5 hover:bg-slate-50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3.5 cursor-pointer" onclick="openHistoryModal('${item.id}')">
+                <div class="w-12 h-12 rounded-xl ${badgeColor} flex flex-col items-center justify-center shrink-0 font-extrabold">
+                  <span class="text-base leading-none">${item.score}</span>
+                  <span class="text-[9px] uppercase mt-0.5">Skor</span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h4 class="font-bold text-slate-800 text-sm">${item.cropName}</h4>
+                    <span class="text-xs text-slate-400">• ${item.landName}</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">${dateFormatted}</p>
+                  <div class="flex flex-wrap gap-2 mt-1.5 text-[11px] font-medium text-slate-600">
+                    <span class="bg-slate-100 px-2 py-0.5 rounded">pH: <strong>${item.sensor.ph}</strong></span>
+                    <span class="bg-slate-100 px-2 py-0.5 rounded">Kelembapan: <strong>${item.sensor.moisture}%</strong></span>
+                    <span class="bg-slate-100 px-2 py-0.5 rounded">NPK: <strong>${item.sensor.n}/${item.sensor.p}/${item.sensor.k}</strong></span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 self-end sm:self-center">
+                <button onclick="openHistoryModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                  Detail
+                </button>
+                <button onclick="deleteHistoryItem('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus">
+                  <i class="fas fa-trash-alt text-xs"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderTrendChart(history);
+    }
+
+    function renderTrendChart(history) {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (trendChartInstance) {
+        trendChartInstance.destroy();
+      }
+
+      const labels = history.map(item => new Date(item.timestamp).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }));
+      const scores = history.map(item => item.score);
+      const phValues = history.map(item => item.sensor.ph);
+
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Skor Kesehatan Tanah (0-100)',
+              data: scores,
+              borderColor: '#059669',
+              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              borderWidth: 3,
+              tension: 0.35,
+              fill: true,
+              yAxisID: 'y'
+            },
+            {
+              label: 'pH Tanah',
+              data: phValues,
+              borderColor: '#f59e0b',
+              backgroundColor: '#f59e0b',
+              borderWidth: 2.5,
+              borderDash: [4, 4],
+              tension: 0.3,
+              fill: false,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            y: {
+              type: 'linear',
+              position: 'left',
+              min: 0,
+              max: 100,
+              title: { display: true, text: 'Skor Tanah', font: { size: 11 } }
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              min: 3,
+              max: 10,
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: 'Nilai pH', font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function openHistoryModal(id) {
+      const history = getHistoryList();
+      const item = history.find(h => h.id === id);
+      if (!item) return;
+
+      selectedModalHistoryId = id;
+      document.getElementById('modal-title').textContent = `${item.cropName} — Skor ${item.score}/100`;
+      document.getElementById('modal-date').textContent = `${item.landName} • ${new Date(item.timestamp).toLocaleString('id-ID')}`;
+
+      const s = item.sensor;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+          <div><span class="text-slate-400 text-xs">Kelembapan:</span> <strong class="block text-slate-800">${s.moisture}%</strong></div>
+          <div><span class="text-slate-400 text-xs">Suhu Tanah:</span> <strong class="block text-slate-800">${s.temp}°C</strong></div>
+          <div><span class="text-slate-400 text-xs">pH Tanah:</span> <strong class="block text-slate-800">${s.ph}</strong></div>
+          <div><span class="text-slate-400 text-xs">EC / Salinitas:</span> <strong class="block text-slate-800">${s.ec} dS/m (${s.salinity} ppm)</strong></div>
+          <div><span class="text-slate-400 text-xs">Nitrogen (N):</span> <strong class="block text-slate-800">${s.n} mg/kg</strong></div>
+          <div><span class="text-slate-400 text-xs">Fosfor (P):</span> <strong class="block text-slate-800">${s.p} mg/kg</strong></div>
+          <div><span class="text-slate-400 text-xs">Kalium (K):</span> <strong class="block text-slate-800">${s.k} mg/kg</strong></div>
+          <div><span class="text-slate-400 text-xs">Luas Lahan:</span> <strong class="block text-slate-800">${item.areaInHa} ha</strong></div>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-700 text-xs uppercase mb-2">Rekomendasi Dosis Tersimpan:</h4>
+          <div class="space-y-1.5">
+            ${(item.fertilizers || []).map(f => `
+              <div class="flex justify-between text-xs bg-emerald-50/60 px-3 py-2 rounded-lg border border-emerald-100">
+                <span class="font-semibold text-slate-700">${f.name}</span>
+                <span class="font-bold text-agro-700">${f.perHa} kg/ha (Total: ${f.total} kg)</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('history-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById('history-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function loadHistoryToAnalysis() {
+      const history = getHistoryList();
+      const item = history.find(h => h.id === selectedModalHistoryId);
+      if (!item) return;
+
+      currentSensorData = { ...item.sensor };
+      document.getElementById('crop-select').value = item.cropKey;
+      document.getElementById('land-area-input').value = item.areaInHa;
+      document.getElementById('land-unit-select').value = 'ha';
+
+      closeHistoryModal();
+      renderSensorCards();
+      switchTab('analisis');
+      showToast('Data riwayat dimuat ke halaman Analisis.', 'info');
+    }
+
+    function deleteHistoryItem(id) {
+      const updated = getHistoryList().filter(item => item.id !== id);
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(updated));
+      renderHistorySection();
+      showToast('Data riwayat dihapus.', 'info');
+    }
+
+    function confirmClearHistory() {
+      const history = getHistoryList();
+      if (history.length === 0) return;
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
+      renderHistorySection();
+      showToast('Semua riwayat pengukuran telah dikosongkan.', 'warning');
+    }
+
+    function exportHistoryToCSV() {
+      const history = getHistoryList();
+      if (history.length === 0) {
+        showToast('Tidak ada data riwayat untuk diekspor.', 'warning');
+        return;
+      }
+
+      const headers = ['ID', 'Waktu', 'Lahan', 'Komoditas', 'Luas_Ha', 'Skor', 'Kelembapan_%', 'Suhu_C', 'pH', 'EC_dSm', 'Salinitas_ppm', 'N_mgkg', 'P_mgkg', 'K_mgkg'];
+      const rows = history.map(h => [
+        h.id,
+        `"${new Date(h.timestamp).toLocaleString('id-ID')}"`,
+        `"${h.landName}"`,
+        `"${h.cropName}"`,
+        h.areaInHa,
+        h.score,
+        h.sensor.moisture,
+        h.sensor.temp,
+        h.sensor.ph,
+        h.sensor.ec,
+        h.sensor.salinity,
+        h.sensor.n,
+        h.sensor.p,
+        h.sensor.k
+      ]);
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `AgroSense_Riwayat_Tanah_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('File CSV riwayat berhasil diunduh!', 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. PROFIL LAHAN & CUACA AGROKLIMAT
+    // -----------------------------------------------------------------------
+    const PROFILE_STORAGE_KEY = 'agrosense_profile_v1';
+
+    function getLandProfile() {
+      const defaultProfile = {
+        farmer: 'Fatur',
+        landName: 'Lahan Sawah Blok A',
+        location: 'Jawa Tengah, Indonesia',
+        coords: '-7.1509, 110.1402',
+        defaultArea: 1.0,
+        defaultCrop: 'padi'
+      };
+      try {
+        return { ...defaultProfile, ...(JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY)) || {}) };
+      } catch {
+        return defaultProfile;
+      }
+    }
+
+    function loadLandProfile() {
+      const p = getLandProfile();
+      document.getElementById('prof-farmer').value = p.farmer;
+      document.getElementById('prof-land-name').value = p.landName;
+      document.getElementById('prof-location').value = p.location;
+      document.getElementById('prof-coords').value = p.coords;
+      document.getElementById('prof-default-area').value = p.defaultArea;
+      document.getElementById('prof-default-crop').value = p.defaultCrop;
+
+      // Sinkronkan ke header & form analisis
+      document.getElementById('header-land-name').textContent = p.landName;
+      document.getElementById('weather-location-title').textContent = p.location;
+      document.getElementById('weather-coords-subtitle').textContent = `Koordinat: ${p.coords || 'Belum diatur'}`;
+      document.getElementById('land-area-input').value = p.defaultArea;
+      document.getElementById('crop-select').value = p.defaultCrop;
+    }
+
+    function saveLandProfile(event) {
+      event.preventDefault();
+      const updated = {
+        farmer: document.getElementById('prof-farmer').value.trim(),
+        landName: document.getElementById('prof-land-name').value.trim(),
+        location: document.getElementById('prof-location').value.trim(),
+        coords: document.getElementById('prof-coords').value.trim(),
+        defaultArea: parseFloat(document.getElementById('prof-default-area').value) || 1.0,
+        defaultCrop: document.getElementById('prof-default-crop').value
+      };
+
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updated));
+      loadLandProfile();
+      runAgronomyAnalysis();
+      showToast('Profil petani dan pengaturan lahan berhasil disimpan!', 'success');
+    }
+
+    function detectGpsLocation() {
+      if (!('geolocation' in navigator)) {
+        showToast('Perangkat tidak mendukung GPS browser.', 'warning');
+        return;
+      }
+      showToast('Mendeteksi koordinat GPS...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
+          document.getElementById('prof-coords').value = coords;
+          document.getElementById('weather-coords-subtitle').textContent = `Koordinat GPS: ${coords}`;
+          showToast('Koordinat GPS berhasil didapatkan!', 'success');
+        },
+        () => {
+          showToast('Izin lokasi ditolak atau sinyal GPS lemah.', 'warning');
+        }
+      );
+    }
+  </script>
+</body>
+</html>
